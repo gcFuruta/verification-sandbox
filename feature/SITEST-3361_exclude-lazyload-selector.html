@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Lazyload セレクタ検証用テストサイト</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding-bottom: 140px;
+    }
+
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 20px 24px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 0.875rem;
+      color: #cbd5e1;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px;
+    }
+
+    .section-title {
+      font-size: 1.125rem;
+      margin: 32px 0 12px;
+      padding-left: 10px;
+      border-left: 4px solid var(--primary);
+    }
+
+    .section-desc {
+      font-size: 0.875rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* クラス状態別の視覚スタイル（実際のlazysizes挙動を模倣） */
+    .lazyload {
+      opacity: 0.45;
+      filter: grayscale(100%);
+      transition: opacity 0.4s ease, filter 0.4s ease;
+    }
+
+    .lazyloading {
+      opacity: 0.75;
+      outline: 2px dashed #f59e0b;
+      outline-offset: -2px;
+      transition: opacity 0.4s ease;
+    }
+
+    .lazyloaded {
+      opacity: 1;
+      filter: none;
+      transition: opacity 0.4s ease, filter 0.4s ease;
+    }
+
+    /* パターン1: ヒーローバナー（IDあり + lazyloadクラス） */
+    .hero-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+
+    .hero-box img {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+
+    /* パターン2: カードグリッド（IDなし・クラスのみ・nth-child対象） */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .product-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .product-card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
+    .product-card h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .product-card p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .cta-btn {
+      display: inline-block;
+      text-align: center;
+      background: var(--primary);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* パターン3: 親要素自体にlazyloadが付与される背景画像ブロック */
+    .bg-banner {
+      border-radius: 10px;
+      padding: 36px 24px;
+      color: #fff;
+      background-color: #334155;
+      background-size: cover;
+      background-position: center;
+      margin-bottom: 24px;
+    }
+
+    .bg-banner.lazyloaded {
+      background-image: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+    }
+
+    /* 現在のclass表示バッジ */
+    .class-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    .hide-badges .class-badge {
+      display: none;
+    }
+
+    /* スクロール検証用の余白エリア */
+    .spacer {
+      height: 55vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 24px 0;
+      background: #fff;
+    }
+
+    /* 検証用コントロールパネル（画面下部固定） */
+    .debug-panel {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      left: 12px;
+      max-width: 960px;
+      margin: 0 auto;
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      padding: 12px 16px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      z-index: 9999;
+      font-size: 0.8rem;
+    }
+
+    .debug-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .debug-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .debug-panel button {
+      background: #334155;
+      color: #fff;
+      border: 1px solid #475569;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 0.78rem;
+    }
+
+    .debug-panel button:hover {
+      background: #475569;
+    }
+
+    .debug-panel button.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      font-weight: bold;
+    }
+
+    .debug-panel button.sim-btn {
+      background: #059669;
+      border-color: #34d399;
+    }
+
+    /* 簡易シミュレーターモーダル */
+    .sim-drawer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #334155;
+      display: none;
+    }
+
+    .sim-drawer.open {
+      display: block;
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .sim-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sim-box {
+      background: #1e293b;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
+
+    .sim-box label {
+      display: block;
+      color: #94a3b8;
+      font-size: 0.72rem;
+      margin-bottom: 4px;
+    }
+
+    .sim-box input {
+      width: 100%;
+      background: #0f172a;
+      color: #38bdf8;
+      border: 1px solid #475569;
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.78rem;
+    }
+
+    .sim-actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .sim-highlight {
+      outline: 3px solid #ec4899 !important;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Lazyload セレクタ不一致 検証テストサイト</h1>
+    <p>クラス遷移（lazyload → lazyloading → lazyloaded）による編集未反映の再現・対策検証用ページ</p>
+  </header>
+
+  <main class="container" id="test-root">
+
+    <!-- パターン1: 時間差で自動遷移する要素（ファーストビュー） -->
+    <h2 class="section-title">1. 時間差自動ロード領域（ファーストビュー）</h2>
+    <p class="section-desc">
+      ページ表示直後は <code>lazyload</code>、1.5秒後に <code>lazyloading</code>、3.5秒後に <code>lazyloaded</code> へ自動遷移します。
+    </p>
+
+    <div class="hero-box">
+      <img
+        id="hero-main-img"
+        class="hero-banner-img lazyload"
+        data-lazy-target
+        data-delay="1500"
+        alt="メインバナー"
+      />
+      <div class="class-badge" data-badge-for="hero-main-img"></div>
+    </div>
+
+    <!-- パターン2: 複数要素リスト（IDなし・クラス＋構造セレクタ） -->
+    <h2 class="section-title">2. 商品カードリスト（IDなし・複数要素）</h2>
+    <p class="section-desc">
+      IDを持たない <code>img</code> およびボタン要素です。<code>.product-card:nth-child(2) img.lazyloaded</code> のようなセレクタ生成を再現できます。
+    </p>
+
+    <ul class="product-grid">
+      <li class="product-card">
+        <img class="item-thumb lazyload" data-lazy-target data-delay="1000" alt="商品A" />
+        <div class="class-badge"></div>
+        <h3 class="item-title">検証プラン A（標準）</h3>
+        <p class="item-desc">1.0秒後に読み込み開始し、2.5秒後に完了します。</p>
+        <a class="cta-btn">詳細を見る</a>
+      </li>
+
+      <li class="product-card">
+        <img class="item-thumb lazyload" data-lazy-target data-delay="2500" alt="商品B" />
+        <div class="class-badge"></div>
+        <h3 class="item-title">検証プラン B（低速回線想定）</h3>
+        <p class="item-desc">2.5秒後に読み込み開始し、4.0秒後に完了します。</p>
+        <a class="cta-btn">詳細を見る</a>
+      </li>
+
+      <li class="product-card">
+        <img class="item-thumb lazyload" data-lazy-target data-delay="4000" alt="商品C" />
+        <div class="class-badge"></div>
+        <h3 class="item-title">検証プラン C（超遅延）</h3>
+        <p class="item-desc">4.0秒後に読み込み開始し、5.5秒後に完了します。</p>
+        <a class="cta-btn">詳細を見る</a>
+      </li>
+    </ul>
+
+    <!-- パターン3: 親コンテナ自体がlazyload対象 -->
+    <h2 class="section-title">3. 親要素自体に lazyload クラスが付与されるケース</h2>
+    <p class="section-desc">
+      背景画像遅延読み込みなどで、コンテナ要素（<code>div.bg-banner</code>）自体のクラスが変化するパターンです。
+    </p>
+
+    <div id="campaign-banner" class="bg-banner promo-section lazyload" data-lazy-target data-delay="2000">
+      <h3>期間限定キャンペーンバナー</h3>
+      <p>このブロック内のテキストや背景色を変更した際、親要素のクラス変化でセレクタが外れるケースを検証します。</p>
+      <div class="class-badge"></div>
+    </div>
+
+    <div class="spacer">
+      ↓ 下へスクロールすると、スクロール連動（IntersectionObserver）の検証エリアがあります ↓
+    </div>
+
+    <!-- パターン4: スクロールするまで lazyload のまま維持される領域 -->
+    <h2 class="section-title">4. スクロール連動遅延ロード領域（ファーストビュー外）</h2>
+    <p class="section-desc">
+      画面内に入るまでは <code>lazyload</code> のまま維持され、スクロール表示されたタイミングで <code>lazyloading</code> → <code>lazyloaded</code> へ変化します。
+    </p>
+
+    <div class="hero-box">
+      <img
+        id="footer-scroll-img"
+        class="scroll-target-img lazyload"
+        data-lazy-target
+        data-scroll-trigger="true"
+        alt="スクロール連動バナー"
+      />
+      <div class="class-badge"></div>
+    </div>
+
+  </main>
+
+  <!-- 検証コントロールパネル -->
+  <aside class="debug-panel" data-debug-ui>
+    <div class="debug-row">
+      <div class="debug-group">
+        <strong>状態制御:</strong>
+        <button id="mode-auto" class="active" onclick="setMode('auto')">自動遷移</button>
+        <button id="mode-lazyload" onclick="setMode('lazyload')">lazyload固定</button>
+        <button id="mode-lazyloading" onclick="setMode('lazyloading')">lazyloading固定</button>
+        <button id="mode-lazyloaded" onclick="setMode('lazyloaded')">lazyloaded固定</button>
+        <button onclick="resetSimulation()">リセット</button>
+      </div>
+      <div class="debug-group">
+        <button onclick="toggleBadges()">class表示切替</button>
+        <button class="sim-btn" id="toggle-sim-btn" onclick="toggleSimulator()">対策①・②簡易シミュレーター</button>
+      </div>
+    </div>
+
+    <!-- 対策①・② 検証用ミニシミュレーター -->
+    <div class="sim-drawer" id="sim-drawer">
+      <div style="color: #cbd5e1; margin-bottom: 4px;">
+        <strong>簡易シミュレーター稼働中：</strong>ページ内の任意の要素をクリックしてセレクタを生成し、上の「状態制御」でクラスを切り替えた後に「テスト編集を適用」を押して反映可否を確認できます。
+      </div>
+      <div class="sim-grid">
+        <div class="sim-box">
+          <label>【現状ロジック】生成セレクタ（lazyload系クラスを含む）</label>
+          <input type="text" id="selector-current" placeholder="要素をクリックしてください" />
+        </div>
+        <div class="sim-box">
+          <label>【対策①・②】除外済み / 手動編集セレクタ（編集可能）</label>
+          <input type="text" id="selector-fixed" placeholder="lazyload* を除外したセレクタが表示されます" />
+        </div>
+      </div>
+      <div class="sim-actions">
+        <button onclick="applyTestStyle('current')">現状セレクタで編集適用</button>
+        <button style="background:#2563eb;" onclick="applyTestStyle('fixed')">対策①/②セレクタで編集適用</button>
+        <button onclick="clearAppliedStyles()">適用スタイルをクリア</button>
+        <span id="sim-result-msg" style="color: #fbbf24; font-weight: bold;"></span>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    const LAZY_STATES = ['lazyload', 'lazyloading', 'lazyloaded'];
+    let currentMode = 'auto';
+    let timers = [];
+    let observer = null;
+    let simulatorActive = false;
+
+    // 状態に応じたSVGプレースホルダー画像を生成（外部URL依存なし）
+    function createSvgDataUri(label, bgColor, textColor) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300">
+          <rect width="800" height="300" fill="${bgColor}" />
+          <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle"
+                font-family="sans-serif" font-size="28" font-weight="bold" fill="${textColor}">
+            ${label}
+          </text>
+        </svg>
+      `.trim();
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    const IMG_BY_STATE = {
+      lazyload: createSvgDataUri('STATE: lazyload (未読み込みプレースホルダー)', '#cbd5e1', '#475569'),
+      lazyloading: createSvgDataUri('STATE: lazyloading (読み込み中...)', '#fef3c7', '#b45309'),
+      lazyloaded: createSvgDataUri('STATE: lazyloaded (画像読み込み完了)', '#dbeafe', '#1d4ed8')
+    };
+
+    // 要素のクラス状態更新とバッジ反映
+    function updateElementState(el, state) {
+      el.classList.remove(...LAZY_STATES);
+      el.classList.add(state);
+
+      if (el.tagName === 'IMG') {
+        el.src = IMG_BY_STATE[state];
+      }
+      refreshBadges();
+    }
+
+    function refreshBadges() {
+      document.querySelectorAll('[data-lazy-target]').forEach((el) => {
+        const container = el.closest('.hero-box, .product-card, .bg-banner') || el.parentElement;
+        const badge = container ? container.querySelector('.class-badge') : null;
+        if (badge) {
+          badge.textContent = `class="${el.className}"`;
+        }
+      });
+    }
+
+    function clearAllTimers() {
+      timers.forEach((t) => clearTimeout(t));
+      timers = [];
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+    }
+
+    function runAutoTransition(el) {
+      updateElementState(el, 'lazyload');
+      const delay = parseInt(el.dataset.delay || '1500', 10);
+
+      const t1 = setTimeout(() => {
+        if (currentMode !== 'auto') return;
+        updateElementState(el, 'lazyloading');
+
+        const t2 = setTimeout(() => {
+          if (currentMode !== 'auto') return;
+          updateElementState(el, 'lazyloaded');
+        }, 1500);
+        timers.push(t2);
+      }, delay);
+
+      timers.push(t1);
+    }
+
+    function startAutoMode() {
+      clearAllTimers();
+      const targets = document.querySelectorAll('[data-lazy-target]');
+
+      observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && currentMode === 'auto') {
+            const el = entry.target;
+            if (!el.dataset.triggered) {
+              el.dataset.triggered = 'true';
+              runAutoTransition(el);
+            }
+          }
+        });
+      }, { threshold: 0.2 });
+
+      targets.forEach((el) => {
+        delete el.dataset.triggered;
+        updateElementState(el, 'lazyload');
+        if (el.dataset.scrollTrigger === 'true') {
+          observer.observe(el);
+        } else {
+          runAutoTransition(el);
+        }
+      });
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.debug-panel button[id^="mode-"]').forEach((btn) => {
+        btn.classList.remove('active');
+      });
+      const activeBtn = document.getElementById(`mode-${mode}`);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      if (mode === 'auto') {
+        startAutoMode();
+      } else {
+        clearAllTimers();
+        document.querySelectorAll('[data-lazy-target]').forEach((el) => {
+          updateElementState(el, mode);
+        });
+      }
+    }
+
+    function resetSimulation() {
+      clearAppliedStyles();
+      setMode('auto');
+    }
+
+    function toggleBadges() {
+      document.body.classList.toggle('hide-badges');
+    }
+
+    // --- 対策①・② 簡易シミュレーターロジック ---
+    function toggleSimulator() {
+      simulatorActive = !simulatorActive;
+      const drawer = document.getElementById('sim-drawer');
+      const btn = document.getElementById('toggle-sim-btn');
+      drawer.classList.toggle('open', simulatorActive);
+      btn.classList.toggle('active', simulatorActive);
+      if (!simulatorActive) {
+        document.querySelectorAll('.sim-highlight').forEach((el) => el.classList.remove('sim-highlight'));
+      }
+    }
+
+    // セレクタ生成（excludeLazy = true で対策①のフィルタリングを模倣）
+    function generateSelector(el, excludeLazy = false) {
+      if (el.id && !excludeLazy) {
+        // IDがあっても状態クラスを連結してしまうケースを再現
+        const lazyCls = Array.from(el.classList).filter((c) => LAZY_STATES.includes(c));
+        return lazyCls.length ? `#${el.id}.${lazyCls.join('.')}` : `#${el.id}`;
+      }
+      if (el.id && excludeLazy) {
+        return `#${el.id}`;
+      }
+
+      const path = [];
+      let current = el;
+      while (current && current.nodeType === Node.ELEMENT_NODE && current.id !== 'test-root') {
+        let selector = current.tagName.toLowerCase();
+        let classes = Array.from(current.classList).filter((c) => c !== 'sim-highlight');
+
+        if (excludeLazy) {
+          // 対策①: lazyload / lazyloading / lazyloaded をセレクタ生成から除外
+          classes = classes.filter((c) => !/^lazyload(ing|ed)?$/.test(c));
+        }
+
+        if (classes.length > 0) {
+          selector += '.' + classes.join('.');
+        }
+
+        // 兄弟要素に同じタグがある場合は :nth-child を付与
+        if (current.parentElement) {
+          const siblings = Array.from(current.parentElement.children);
+          if (siblings.length > 1) {
+            const index = siblings.indexOf(current) + 1;
+            selector += `:nth-child(${index})`;
+          }
+        }
+
+        path.unshift(selector);
+        current = current.parentElement;
+      }
+      return path.join(' > ');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!simulatorActive) return;
+      if (e.target.closest('[data-debug-ui]')) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      document.querySelectorAll('.sim-highlight').forEach((el) => el.classList.remove('sim-highlight'));
+      e.target.classList.add('sim-highlight');
+
+      document.getElementById('selector-current').value = generateSelector(e.target, false);
+      document.getElementById('selector-fixed').value = generateSelector(e.target, true);
+      document.getElementById('sim-result-msg').textContent = 'セレクタを生成しました。状態を変更して「編集適用」を試してください。';
+    }, true);
+
+    function applyTestStyle(type) {
+      const inputId = type === 'current' ? 'selector-current' : 'selector-fixed';
+      const selector = document.getElementById(inputId).value.trim();
+      const msgEl = document.getElementById('sim-result-msg');
+
+      if (!selector) {
+        msgEl.textContent = 'セレクタが空です。';
+        return;
+      }
+
+      try {
+        const matched = document.querySelectorAll(selector);
+        let styleTag = document.getElementById('sim-injected-style');
+        if (!styleTag) {
+          styleTag = document.createElement('style');
+          styleTag.id = 'sim-injected-style';
+          document.head.appendChild(styleTag);
+        }
+
+        // SiTestのCSS編集反映を模倣（赤枠＋バッジ強調）
+        styleTag.textContent = `
+          ${selector} {
+            outline: 4px solid #ef4444 !important;
+            box-shadow: 0 0 18px rgba(239, 68, 68, 0.65) !important;
+          }
+        `;
+
+        if (matched.length > 0) {
+          msgEl.style.color = '#34d399';
+          msgEl.textContent = `✅ 一致成功（${matched.length}件に編集が反映されました）`;
+        } else {
+          msgEl.style.color = '#f87171';
+          msgEl.textContent = `❌ 一致失敗（現在のDOM状態に該当セレクタが存在せず、編集が当たりません）`;
+        }
+      } catch (err) {
+        msgEl.style.color = '#f87171';
+        msgEl.textContent = `⚠️ セレクタ構文エラー: ${err.message}`;
+      }
+    }
+
+    function clearAppliedStyles() {
+      const styleTag = document.getElementById('sim-injected-style');
+      if (styleTag) styleTag.remove();
+      document.getElementById('sim-result-msg').textContent = '';
+    }
+
+    // 初期化
+    startAutoMode();
+  </script>
+</body>
+</html>
