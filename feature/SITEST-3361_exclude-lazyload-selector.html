@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Lazyload セレクタ検証用テストサイト</title>
+------ SiTest 動的１タグ ------
+  <script>
+    (function(PID){
+      var script = document.createElement("script");
+      script.src = "https://tracking.sitest.jp/tag?p=" + PID + "&u=" + encodeURIComponent(location.origin + location.pathname + location.search);
+      script.async = true;
+      document.head.appendChild(script);
+    })("p6b18bc4613697");
+  </script>
+------ SiTest 動的１タグ ここまで ------
   <style>
     :root {
       --primary: #2563eb;
